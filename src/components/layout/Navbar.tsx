@@ -2,12 +2,13 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { Search, Home, Users, Bell, MessageCircle, ChevronDown, Settings, HelpCircle, LogOut, ChevronRight } from "lucide-react";
-import { currentUser } from "@/data/mockData";
 import logo from "@/assets/images/logo.svg";
 import Image from "next/image";
 import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
 
 const Navbar = () => {
+  const { user, logout } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -21,10 +22,13 @@ const Navbar = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const displayName = user ? `${user.firstName} ${user.lastName}` : "Guest";
+  const avatarSrc = user?.profileImage || `https://i.pravatar.cc/150?u=${user?._id || "guest"}`;
+
   const menuItems = [
-    { icon: <Settings size={20} className="text-blue-600" />, label: "Settings", href: "#" },
-    { icon: <HelpCircle size={20} className="text-blue-600" />, label: "Help & Support", href: "#" },
-    { icon: <LogOut size={20} className="text-blue-600" />, label: "Log Out", href: "/login" },
+    { icon: <Settings size={20} className="text-blue-600" />, label: "Settings", href: "#", action: undefined },
+    { icon: <HelpCircle size={20} className="text-blue-600" />, label: "Help & Support", href: "#", action: undefined },
+    { icon: <LogOut size={20} className="text-red-500" />, label: "Log Out", href: "#", action: logout },
   ];
 
   return (
@@ -45,7 +49,7 @@ const Navbar = () => {
             </div>
             <input
               type="text"
-              placeholder="input search text"
+              placeholder="Search BuddyScript..."
               className="block w-full pl-10 pr-3 py-2 border border-transparent bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:bg-white dark:focus:bg-slate-900 transition-all duration-300 sm:text-sm"
             />
           </div>
@@ -78,9 +82,9 @@ const Navbar = () => {
             </button>
           </div>
 
-          {/* Profile Dropdown Trigger */}
+          {/* Profile Dropdown */}
           <div className="relative" ref={dropdownRef}>
-            <div 
+            <div
               onClick={() => setIsDropdownOpen(!isDropdownOpen)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -95,55 +99,60 @@ const Navbar = () => {
               aria-expanded={isDropdownOpen}
             >
               <Image
-                src={currentUser.avatar}
-                alt={currentUser.name}
+                src={avatarSrc}
+                alt={displayName}
                 width={32}
                 height={32}
                 className="rounded-full ring-2 ring-slate-100 dark:ring-slate-800 object-cover"
               />
               <div className="hidden lg:block text-sm">
-                <p className="font-bold text-slate-800 dark:text-slate-200 leading-none">{currentUser.name}</p>
+                <p className="font-bold text-slate-800 dark:text-slate-200 leading-none">{displayName}</p>
               </div>
               <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
             </div>
 
-            {/* Profile Dropdown Menu */}
             {isDropdownOpen && (
               <div className="absolute right-0 mt-4 w-72 bg-white dark:bg-slate-900 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.1)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] border border-slate-100 dark:border-slate-800 py-4 z-[100] animate-in fade-in zoom-in-95 duration-200">
                 {/* Dropdown Header */}
                 <div className="px-5 pb-4 flex items-center gap-3">
-                  <Image 
-                  src={currentUser.avatar} 
-                  alt="" 
-                  width={48} 
-                  height={48} 
-                  className="rounded-full border-2 border-blue-500/10 object-cover" 
-                />
+                  <Image
+                    src={avatarSrc}
+                    alt={displayName}
+                    width={48}
+                    height={48}
+                    className="rounded-full border-2 border-blue-500/10 object-cover"
+                  />
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-none mb-1">{currentUser.name}</h4>
-                    <button className="text-xs font-semibold text-blue-600 hover:underline">View Profile</button>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-none mb-1">{displayName}</h4>
+                    {user?.email && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[160px]">{user.email}</p>
+                    )}
+                    <button className="text-xs font-semibold text-blue-600 hover:underline mt-1">View Profile</button>
                   </div>
                 </div>
 
                 <div className="border-t border-slate-100 dark:border-slate-800 my-1"></div>
 
-                {/* Menu Items */}
                 <div className="px-2 pt-2">
                   {menuItems.map((item, idx) => (
-                    <Link
+                    <button
                       key={idx}
-                      href={item.href}
-                      onClick={() => setIsDropdownOpen(false)}
+                      onClick={() => {
+                        setIsDropdownOpen(false);
+                        if (item.action) item.action();
+                      }}
                       className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors group"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600">
+                        <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
                           {item.icon}
                         </div>
-                        <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{item.label}</span>
+                        <span className={`text-sm font-bold ${item.label === "Log Out" ? "text-red-500" : "text-slate-700 dark:text-slate-300"}`}>
+                          {item.label}
+                        </span>
                       </div>
                       <ChevronRight size={16} className="text-slate-300 group-hover:text-slate-400 transition-colors" />
-                    </Link>
+                    </button>
                   ))}
                 </div>
               </div>
