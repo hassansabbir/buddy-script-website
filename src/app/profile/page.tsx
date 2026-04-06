@@ -7,9 +7,12 @@ import SidebarRight from '@/components/layout/SidebarRight';
 import { getMe, updateProfile } from '@/services/userService';
 import { useAuth } from '@/context/AuthContext';
 import { Camera, MapPin, User, AtSign, Save, Edit2, Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function ProfilePage() {
-  const { updateUser } = useAuth();
+  const { user: authUser, isLoading: authLoading, updateUser } = useAuth();
+  const router = useRouter();
+  
   const [user, setUser] = useState<any>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -25,8 +28,14 @@ export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetchUserData();
-  }, []);
+    if (!authLoading && !authUser) {
+      router.push('/login');
+      return;
+    }
+    if (authUser) {
+      fetchUserData();
+    }
+  }, [authLoading, authUser, router]);
 
   const fetchUserData = async () => {
     try {
