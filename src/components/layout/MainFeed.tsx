@@ -2,12 +2,21 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
-import { Plus, Image as ImageIcon, Video, Calendar, Send, MoreHorizontal, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
-import { stories } from "@/data/mockData";
+import { Plus, Image as ImageIcon, Video, Calendar, Send, MoreHorizontal, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight, Loader2, HeartCrack, HeartIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { ApiPost, getPublicPosts, createPost, togglePostLike } from "@/services/postService";
 import { getStories, createStory, ApiStory } from "@/services/storyService";
+import { 
+  getCommentsByPostId, 
+  createComment, 
+  toggleCommentLike, 
+  getRepliesByCommentId, 
+  createReply, 
+  toggleReplyLike,
+  ApiComment,
+  ApiReply
+} from "@/services/commentService";
 import toast from "react-hot-toast";
 import { formatDistanceToNow } from "date-fns";
 
@@ -31,17 +40,228 @@ function formatTime(iso: string) {
 
 // ─── PostCard ─────────────────────────────────────────────────────────────────
 
+// ─── Comment & Reply Components ───────────────────────────────────────────────
+
+const ReplyItem = ({ 
+  reply, 
+  currentUserId, 
+  onLike 
+}: { 
+  reply: ApiReply; 
+  currentUserId: string | null; 
+  onLike: (id: string) => void;
+}) => {
+  const isLiked = currentUserId ? reply.likes.includes(currentUserId) : false;
+  return (
+    <div className="flex gap-2 mt-2 pl-4 border-l-2 border-slate-100 dark:border-slate-800">
+      <Image src={getAuthorAvatar(reply.userId)} alt="avatar" width={24} height={24} className="rounded-full h-6 w-6" />
+      <div className="flex-1">
+        <div className="bg-slate-50 dark:bg-slate-800/40 rounded-2xl px-3 py-1.5 inline-block">
+          <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
+            {reply.userId.firstName} {reply.userId.lastName}
+          </p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">{reply.content}</p>
+        </div>
+        <div className="flex items-center gap-3 mt-0.5 ml-2">
+          <button 
+            onClick={() => onLike(reply._id)}
+            className={`text-[10px] font-bold ${isLiked ? 'text-red-500' : 'text-slate-500 hover:text-blue-600'}`}
+          >
+            {isLiked ? 'Liked' : 'Like'} ({reply.likes.length})
+          </button>
+          <span className="text-[10px] text-slate-400">{formatTime(reply.createdAt)}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CommentItem = ({ 
+  comment, 
+  currentUserId, 
+  onLike,
+  onReplyAdded
+}: { 
+  comment: ApiComment; 
+  currentUserId: string | null; 
+  onLike: (id: string) => void;
+  onReplyAdded: () => void;
+}) => {
+  const [replies, setReplies] = useState<ApiReply[]>([]);
+  const [showReplyInput, setShowReplyInput] = useState(false);
+  const [replyContent, setReplyContent] = useState("");
+  const [loadingReplies, setLoadingReplies] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fetchReplies = async () => {
+    setLoadingReplies(true);
+    try {
+      const data = await getRepliesByCommentId(comment._id);
+      setReplies(data);
+    } catch {
+      toast.error("Failed to load replies.");
+    } finally {
+      setLoadingReplies(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReplies();
+  }, [comment._id]);
+
+  const handleReplySubmit = async () => {
+    if (!currentUserId) return toast.error("Please login!");
+    if (!replyContent.trim()) return;
+    setIsSubmitting(true);
+    try {
+      const newReply = await createReply(comment._id, replyContent);
+      setReplies((prev) => [...prev, newReply]);
+      setReplyContent("");
+      setShowReplyInput(false);
+      onReplyAdded();
+    } catch {
+      toast.error("Failed to post reply.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleReplyLike = async (replyId: string) => {
+    if (!currentUserId) return toast.error("Please login!");
+    try {
+      const updated = await toggleReplyLike(replyId);
+      setReplies((prev) => prev.map(r => r._id === updated._id ? updated : r));
+    } catch {
+      toast.error("Failed to like reply.");
+    }
+  };
+
+  const isLiked = currentUserId ? comment.likes.includes(currentUserId) : false;
+
+  return (
+    <div className="flex gap-3 mb-4">
+      <div className="flex-shrink-0">
+        <Image src={getAuthorAvatar(comment.userId)} alt="avatar" width={32} height={32} className="rounded-full h-8 w-8 object-cover" />
+      </div>
+      <div className="flex-1">
+        <div className="bg-slate-100 dark:bg-slate-800/60 rounded-2xl px-4 py-2 inline-block max-w-full">
+          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            {comment.userId.firstName} {comment.userId.lastName}
+          </p>
+          <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 line-clamp-3">{comment.content}</p>
+        </div>
+        
+        <div className="flex items-center gap-4 mt-1 ml-2">
+          <button 
+            onClick={() => onLike(comment._id)}
+            className={`text-[11px] font-bold ${isLiked ? 'text-red-500' : 'text-slate-500 hover:text-blue-600'}`}
+          >
+            {isLiked ? 'Liked' : 'Like'} ({comment.likes.length})
+          </button>
+          <button 
+            onClick={() => setShowReplyInput(!showReplyInput)}
+            className="text-[11px] font-bold text-slate-500 hover:text-blue-600"
+          >
+            Reply
+          </button>
+          <span className="text-[11px] text-slate-400">{formatTime(comment.createdAt)}</span>
+        </div>
+
+        {/* Replies List */}
+        {replies.length > 0 && (
+          <div className="mt-2 space-y-2">
+            {replies.map(reply => (
+              <ReplyItem key={reply._id} reply={reply} currentUserId={currentUserId} onLike={handleReplyLike} />
+            ))}
+          </div>
+        )}
+
+        {/* Reply Input */}
+        {showReplyInput && (
+          <div className="mt-3 flex gap-2 pl-4 border-l-2 border-blue-500/20">
+            <input
+              type="text"
+              value={replyContent}
+              onChange={(e) => setReplyContent(e.target.value)}
+              placeholder="Write a reply..."
+              className="flex-1 bg-slate-50 dark:bg-slate-800 border-none rounded-xl px-3 py-1.5 text-xs outline-none focus:ring-1 focus:ring-blue-500/30"
+              onKeyDown={(e) => e.key === "Enter" && handleReplySubmit()}
+            />
+            <button 
+              onClick={handleReplySubmit}
+              disabled={isSubmitting}
+              className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+            >
+              <Send size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── PostCard ─────────────────────────────────────────────────────────────────
+
 const PostCard = ({
   post,
   currentUserId,
   onLikeToggle,
+  onCommentAdded,
 }: {
   post: ApiPost;
   currentUserId: string | null;
   onLikeToggle: (postId: string) => void;
+  onCommentAdded: (postId: string) => void;
 }) => {
   const isLiked = currentUserId ? post.likes.includes(currentUserId) : false;
-  const [showCommentInput, setShowCommentInput] = useState(false);
+  const [showComments, setShowComments] = useState(false);
+  const [comments, setComments] = useState<ApiComment[]>([]);
+  const [commentContent, setCommentContent] = useState("");
+  const [loadingComments, setLoadingComments] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fetchComments = async () => {
+    setLoadingComments(true);
+    try {
+      const data = await getCommentsByPostId(post._id);
+      setComments(data);
+    } catch {
+      toast.error("Failed to load comments.");
+    } finally {
+      setLoadingComments(false);
+    }
+  };
+
+  const handleCommentSubmit = async () => {
+    if (!currentUserId) return toast.error("Please login to comment!");
+    if (!commentContent.trim()) return;
+    setIsSubmitting(true);
+    try {
+      const newComment = await createComment(post._id, commentContent);
+      setComments((prev) => [newComment, ...prev]);
+      setCommentContent("");
+      onCommentAdded(post._id);
+    } catch {
+      toast.error("Failed to post comment.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCommentLike = async (commentId: string) => {
+    if (!currentUserId) return toast.error("Please login!");
+    try {
+      const updated = await toggleCommentLike(commentId);
+      setComments((prev) => prev.map(c => c._id === updated._id ? updated : c));
+    } catch {
+      toast.error("Failed to like comment.");
+    }
+  };
+
+  useEffect(() => {
+    if (showComments) fetchComments();
+  }, [showComments, post._id]);
 
   return (
     <motion.div
@@ -71,9 +291,11 @@ const PostCard = ({
                 {formatTime(post.createdAt)}
               </span>
               <span className="text-slate-300 dark:text-slate-600">•</span>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium uppercase tracking-wider">
-                {post.visibility}
-              </span>
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
+                  {post.visibility}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -101,17 +323,19 @@ const PostCard = ({
 
       {/* Reaction Summary Bar */}
       <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="flex -space-x-1.5 mr-2">
-            <div className="w-5 h-5 rounded-full bg-red-500 border-2 border-white dark:border-slate-900 flex items-center justify-center text-[10px] text-white">❤️</div>
+        <div className="flex items-center gap-1 cursor-default group/likes" title="See who liked">
+          <div className="flex -space-x-1 mr-1">
+             <div className="w-4 h-4 rounded-full flex items-center justify-center text-[8px] text-white ring-1 ring-white dark:ring-slate-900">
+              <HeartIcon size={20} color="red"/>
+             </div>
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400">{post.likes.length}</span>
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{post.likes.length} Likes</span>
         </div>
         <button
-          onClick={() => setShowCommentInput((v) => !v)}
-          className="text-xs text-slate-500 dark:text-slate-400 hover:underline"
+          onClick={() => setShowComments((v) => !v)}
+          className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:underline"
         >
-          Comment
+          {post.commentCount > 0 ? `${post.commentCount} Comments` : "Comment"}
         </button>
       </div>
 
@@ -129,8 +353,10 @@ const PostCard = ({
           <span className="text-xs font-bold">{isLiked ? "Liked" : "Like"}</span>
         </button>
         <button
-          onClick={() => setShowCommentInput((v) => !v)}
-          className="flex-1 flex items-center justify-center gap-2 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+          onClick={() => setShowComments((v) => !v)}
+          className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg transition-colors ${
+            showComments ? "text-blue-600 bg-blue-50 dark:bg-blue-900/20" : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+          }`}
         >
           <MessageCircle size={18} />
           <span className="text-xs font-bold">Comment</span>
@@ -141,16 +367,46 @@ const PostCard = ({
         </button>
       </div>
 
-      {/* Comment Input (toggle) */}
-      {showCommentInput && (
-        <div className="px-5 pb-4 pt-2 border-t border-slate-50 dark:border-slate-800/50">
-          <div className="flex items-center gap-3">
-            <div className="flex-1 relative">
+      {/* Comments Section */}
+      {showComments && (
+        <div className="px-5 pb-4 pt-2 border-t border-slate-50 dark:border-slate-800/50 animate-in slide-in-from-top-2 duration-300">
+          {/* List */}
+          <div className="mt-4 space-y-4 max-h-[400px] overflow-y-auto pr-2 scrollbar-hide">
+            {loadingComments ? (
+              <div className="flex justify-center py-4"><Loader2 size={24} className="animate-spin text-slate-300"/></div>
+            ) : comments.length === 0 ? (
+              <p className="text-center text-[11px] text-slate-400 py-4 italic">No comments yet. Start the conversation!</p>
+            ) : (
+              comments.map(comment => (
+                <CommentItem 
+                  key={comment._id} 
+                  comment={comment} 
+                  currentUserId={currentUserId} 
+                  onLike={handleCommentLike} 
+                  onReplyAdded={() => onCommentAdded(post._id)}
+                />
+              ))
+            )}
+          </div>
+
+          {/* Form */}
+          <div className="mt-4 flex items-center gap-3">
+             <div className="flex-1 relative">
               <input
                 type="text"
+                value={commentContent}
+                onChange={(e) => setCommentContent(e.target.value)}
                 placeholder="Write a comment..."
-                className="w-full bg-slate-100 dark:bg-slate-800/50 rounded-full py-2 px-4 text-xs outline-none focus:ring-1 focus:ring-blue-500/30 font-medium"
+                className="w-full bg-slate-100 dark:bg-slate-800/50 rounded-full py-2.5 px-4 text-xs outline-none focus:ring-1 focus:ring-blue-500/30 font-medium"
+                onKeyDown={(e) => e.key === "Enter" && handleCommentSubmit()}
               />
+              <button 
+                onClick={handleCommentSubmit}
+                disabled={isSubmitting || !commentContent.trim()}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-600 hover:text-blue-700 disabled:opacity-30"
+              >
+                <Send size={16} />
+              </button>
             </div>
           </div>
         </div>
@@ -169,6 +425,7 @@ const CreatePostBox = ({
   onPostCreated: (post: ApiPost) => void;
 }) => {
   const [content, setContent] = useState("");
+  const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [isPosting, setIsPosting] = useState(false);
@@ -191,7 +448,7 @@ const CreatePostBox = ({
     try {
       const fd = new FormData();
       fd.append("content", content);
-      fd.append("visibility", "public");
+      fd.append("visibility", visibility);
       if (file) fd.append("media", file);
       const newPost = await createPost(fd);
       onPostCreated(newPost);
@@ -259,6 +516,17 @@ const CreatePostBox = ({
             <Calendar size={18} className="text-amber-500" />
             <span className="text-xs font-bold">Event</span>
           </button>
+
+          <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block"></div>
+
+          <select
+            value={visibility}
+            onChange={(e) => setVisibility(e.target.value as any)}
+            className="bg-transparent text-xs font-bold text-slate-500 dark:text-slate-400 outline-none cursor-pointer hover:text-blue-600 transition"
+          >
+            <option value="public">Public</option>
+            <option value="private">Private</option>
+          </select>
         </div>
         <button
           onClick={handlePost}
@@ -321,6 +589,10 @@ const MainFeed = () => {
 
   const handlePostCreated = (newPost: ApiPost) => {
     setPosts((prev) => [newPost, ...prev]);
+  };
+
+  const handleCommentAdded = (postId: string) => {
+    setPosts((prev) => prev.map(p => p._id === postId ? { ...p, commentCount: (p.commentCount || 0) + 1 } : p));
   };
 
   const handleStoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -456,6 +728,7 @@ const MainFeed = () => {
               post={post}
               currentUserId={user?._id ?? null}
               onLikeToggle={handleLikeToggle}
+              onCommentAdded={handleCommentAdded}
             />
           ))
         )}

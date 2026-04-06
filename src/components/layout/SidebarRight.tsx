@@ -9,7 +9,7 @@ const SidebarRight = () => {
   const topSuggestion = suggestions[0];
 
   return (
-    <aside className="w-[300px] h-full flex flex-col gap-4 overflow-y-auto scrollbar-hide hidden lg:flex pr-2 scroll-smooth">
+    <aside className="w-[300px] h-full flex flex-col gap-4 overflow-y-auto scrollbar-hide lg:flex pr-2 scroll-smooth">
       {/* You Might Like */}
       <div className="card-premium p-6">
         <div className="flex items-center justify-between mb-6">

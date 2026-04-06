@@ -12,6 +12,7 @@ export interface ApiPost {
   media?: string;
   visibility: string;
   likes: string[];
+  commentCount: number;
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
