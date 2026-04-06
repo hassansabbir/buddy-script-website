@@ -43,3 +43,5 @@ next-env.d.ts
 Thumbs.db
 ehthumbs.db
 desktop.ini
+
+.vercel
