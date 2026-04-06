@@ -646,7 +646,7 @@ const MainFeed = () => {
           
           <h2 className="text-3xl font-black text-slate-800 dark:text-white mb-4 relative z-10 tracking-tight">Access Restricted</h2>
           <p className="text-slate-500 dark:text-slate-400 mb-10 font-medium relative z-10 leading-relaxed max-w-sm mx-auto">
-            BuddyScript is a premium, private community. Sign in to view your friends' posts, leave comments, and share your own stories. 
+            BuddyScript is a premium, private community. Sign in to view your friends&apos; posts, leave comments, and share your own stories. 
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
