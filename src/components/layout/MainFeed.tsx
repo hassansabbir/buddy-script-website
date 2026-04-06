@@ -635,26 +635,23 @@ const MainFeed = () => {
 
   if (!isLoading && !user) {
     return (
-      <main className="flex-1 max-w-[700px] w-full h-full flex flex-col justify-center py-20 pb-40">
-        <div className="card-premium p-10 max-w-xl w-full mx-auto text-center relative overflow-hidden group border border-slate-200/50 dark:border-slate-800/50 shadow-2xl">
-          <div className="absolute -top-32 -left-32 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl group-hover:bg-blue-500/20 transition-all duration-700"></div>
-          <div className="absolute -bottom-32 -right-32 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl group-hover:bg-purple-500/20 transition-all duration-700"></div>
-          
-          <div className="w-24 h-24 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-[2rem] mx-auto mb-8 flex items-center justify-center shadow-lg shadow-blue-500/20 transform group-hover:scale-110 transition-transform duration-500 relative z-10 rotate-3 group-hover:rotate-6">
-            <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+      <main className="flex-1 max-w-[700px] w-full h-full flex flex-col justify-center items-center py-20 pb-40 px-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-10 max-w-md w-full text-center border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl mx-auto mb-6 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-slate-500 dark:text-slate-400" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
           
-          <h2 className="text-3xl font-black text-slate-800 dark:text-white mb-4 relative z-10 tracking-tight">Access Restricted</h2>
-          <p className="text-slate-500 dark:text-slate-400 mb-10 font-medium relative z-10 leading-relaxed max-w-sm mx-auto">
-            BuddyScript is a premium, private community. Sign in to view your friends&apos; posts, leave comments, and share your own stories. 
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-2 tracking-tight">Login Required</h2>
+          <p className="text-slate-500 dark:text-slate-400 mb-8 leading-relaxed text-sm">
+            BuddyScript is a private community. Sign in to view your friends&apos; posts, leave comments, and share your own stories. 
           </p>
           
-          <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
-            <a href="/login" className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-blue-500/25 active:scale-95 flex-1 sm:flex-none">
-              Sign In Now
+          <div className="flex flex-col gap-3">
+            <a href="/login" className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">
+              Sign In
             </a>
-            <a href="/register" className="px-8 py-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold rounded-2xl transition-all active:scale-95 border border-slate-200 dark:border-slate-700 flex-1 sm:flex-none">
-              Create Account
+            <a href="/register" className="w-full py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold rounded-xl transition-colors border border-slate-200 dark:border-slate-700">
+              Create an Account
             </a>
           </div>
         </div>
