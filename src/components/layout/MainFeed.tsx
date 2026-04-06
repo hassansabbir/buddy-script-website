@@ -7,6 +7,7 @@ import { stories } from "@/data/mockData";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { ApiPost, getPublicPosts, createPost, togglePostLike } from "@/services/postService";
+import { getStories, createStory, ApiStory } from "@/services/storyService";
 import toast from "react-hot-toast";
 import { formatDistanceToNow } from "date-fns";
 
@@ -16,7 +17,7 @@ function getAuthorName(author: ApiPost["author"]) {
   return `${author.firstName} ${author.lastName}`;
 }
 
-function getAuthorAvatar(author: ApiPost["author"]) {
+function getAuthorAvatar(author: { profileImage?: string; _id: string }) {
   return author.profileImage || `https://i.pravatar.cc/150?u=${author._id}`;
 }
 
@@ -190,7 +191,7 @@ const CreatePostBox = ({
     try {
       const fd = new FormData();
       fd.append("content", content);
-      fd.append("visibility", "Public");
+      fd.append("visibility", "public");
       if (file) fd.append("media", file);
       const newPost = await createPost(fd);
       onPostCreated(newPost);
@@ -277,21 +278,32 @@ const CreatePostBox = ({
 const MainFeed = () => {
   const { user } = useAuth();
   const storyRef = useRef<HTMLDivElement>(null);
+  const storyInputRef = useRef<HTMLInputElement>(null);
+  
   const [posts, setPosts] = useState<ApiPost[]>([]);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
+  
+  const [apiStories, setApiStories] = useState<ApiStory[]>([]);
+  const [isLoadingStories, setIsLoadingStories] = useState(true);
+  const [isUploadingStory, setIsUploadingStory] = useState(false);
 
   useEffect(() => {
-    const fetchPosts = async () => {
+    const fetchData = async () => {
       try {
-        const data = await getPublicPosts();
-        setPosts(data);
+        const [postsData, storiesData] = await Promise.all([
+          getPublicPosts(),
+          getStories()
+        ]);
+        setPosts(postsData);
+        setApiStories(storiesData);
       } catch {
-        toast.error("Failed to load posts.");
+        toast.error("Failed to load feed data.");
       } finally {
         setIsLoadingPosts(false);
+        setIsLoadingStories(false);
       }
     };
-    fetchPosts();
+    fetchData();
   }, []);
 
   const handleLikeToggle = async (postId: string) => {
@@ -309,6 +321,31 @@ const MainFeed = () => {
 
   const handlePostCreated = (newPost: ApiPost) => {
     setPosts((prev) => [newPost, ...prev]);
+  };
+
+  const handleStoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!user) {
+      toast.error("Please login to create a story.");
+      return;
+    }
+
+    setIsUploadingStory(true);
+    const toastId = toast.loading("Uploading story...");
+    try {
+      const formData = new FormData();
+      formData.append("media", file);
+      const newStory = await createStory(formData);
+      setApiStories((prev) => [newStory, ...prev]);
+      toast.success("Story shared!", { id: toastId });
+    } catch {
+      toast.error("Failed to upload story.", { id: toastId });
+    } finally {
+      setIsUploadingStory(false);
+      if (storyInputRef.current) storyInputRef.current.value = "";
+    }
   };
 
   const scrollStories = (direction: "left" | "right") => {
@@ -338,47 +375,63 @@ const MainFeed = () => {
 
         <div ref={storyRef} className="flex gap-4 overflow-x-auto scrollbar-hide scroll-smooth pb-2 px-1">
           {/* Your Story */}
-          <div className="min-w-[130px] h-[180px] relative rounded-xl overflow-hidden cursor-pointer group/story flex-shrink-0 bg-slate-200 dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-800">
+          <div 
+            onClick={() => storyInputRef.current?.click()}
+            className="min-w-[130px] h-[180px] relative rounded-xl overflow-hidden cursor-pointer group/story flex-shrink-0 bg-slate-200 dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-800"
+          >
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent z-10 font-bold"></div>
             <Image
-              src="https://images.unsplash.com/photo-1549492423-400259a2e574?w=400&q=80"
+              src={user?.profileImage || "https://images.unsplash.com/photo-1549492423-400259a2e574?w=400&q=80"}
               alt="My story background"
               fill
               className="object-cover group-hover/story:scale-110 transition-transform duration-500"
             />
             <div className="absolute top-[120px] left-1/2 -translate-x-1/2 z-20">
               <div className="w-9 h-9 rounded-full bg-blue-600 border-4 border-white dark:border-slate-800 flex items-center justify-center text-white shadow-xl">
-                <Plus size={20} strokeWidth={3} />
+                {isUploadingStory ? <Loader2 size={20} className="animate-spin" /> : <Plus size={20} strokeWidth={3} />}
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-3 text-center z-20">
               <span className="text-[10px] font-bold text-white uppercase tracking-wider">Your Story</span>
             </div>
+            <input 
+              ref={storyInputRef}
+              type="file" 
+              accept="image/*" 
+              className="hidden" 
+              onChange={handleStoryUpload} 
+            />
           </div>
 
-          {stories.map((story: { id: string; previewImage: string; userName: string; userAvatar: string }) => (
-            <motion.div
-              key={story.id}
-              whileHover={{ scale: 1.02 }}
-              className="min-w-[130px] h-[180px] relative rounded-xl overflow-hidden cursor-pointer group/story flex-shrink-0 shadow-sm border border-slate-100 dark:border-slate-800"
-            >
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent z-10 transition-opacity"></div>
-              <Image
-                src={story.previewImage}
-                alt={`${story.userName}'s story`}
-                fill
-                className="object-cover group-hover/story:scale-110 transition-transform duration-700"
-              />
-              <div className="absolute top-3 left-3 z-20">
-                <div className="p-[2px] rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-800 w-9 h-9 relative overflow-hidden">
-                  <Image src={story.userAvatar} alt={story.userName} width={32} height={32} className="rounded-full object-cover" />
+          {isLoadingStories ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="min-w-[130px] h-[180px] rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
+            ))
+          ) : (
+            apiStories.map((story) => (
+              <motion.div
+                key={story._id}
+                whileHover={{ scale: 1.02 }}
+                className="min-w-[130px] h-[180px] relative rounded-xl overflow-hidden cursor-pointer group/story flex-shrink-0 shadow-sm border border-slate-100 dark:border-slate-800"
+              >
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent z-10 transition-opacity"></div>
+                <Image
+                  src={story.media}
+                  alt={`${story.author.firstName}'s story`}
+                  fill
+                  className="object-cover group-hover/story:scale-110 transition-transform duration-700"
+                />
+                <div className="absolute top-3 left-3 z-20">
+                  <div className="p-[2px] rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-800 w-9 h-9 relative overflow-hidden">
+                    <Image src={getAuthorAvatar(story.author)} alt={story.author.firstName} width={32} height={32} className="rounded-full object-cover" />
+                  </div>
                 </div>
-              </div>
-              <div className="absolute inset-x-0 bottom-3 px-3 z-20">
-                <span className="text-xs font-bold text-white truncate block">{story.userName}</span>
-              </div>
-            </motion.div>
-          ))}
+                <div className="absolute inset-x-0 bottom-3 px-3 z-20">
+                  <span className="text-xs font-bold text-white truncate block">{story.author.firstName} {story.author.lastName}</span>
+                </div>
+              </motion.div>
+            ))
+          )}
         </div>
       </div>
 

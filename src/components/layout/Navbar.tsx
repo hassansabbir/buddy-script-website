@@ -106,7 +106,7 @@ const Navbar = () => {
                 className="rounded-full ring-2 ring-slate-100 dark:ring-slate-800 object-cover"
               />
               <div className="hidden lg:block text-sm">
-                <p className="font-bold text-slate-800 dark:text-slate-200 leading-none">{displayName}</p>
+                <p className="font-bold text-slate-800 dark:text-slate-200 leading-none whitespace-nowrap">{displayName}</p>
               </div>
               <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
             </div>
@@ -123,11 +123,19 @@ const Navbar = () => {
                     className="rounded-full border-2 border-blue-500/10 object-cover"
                   />
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-none mb-1">{displayName}</h4>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-none mb-1 whitespace-nowrap truncate max-w-[180px]">
+                      {displayName}
+                    </h4>
                     {user?.email && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[160px]">{user.email}</p>
                     )}
-                    <button className="text-xs font-semibold text-blue-600 hover:underline mt-1">View Profile</button>
+                    <Link 
+                      href="/profile" 
+                      onClick={() => setIsDropdownOpen(false)}
+                      className="text-xs font-semibold text-blue-600 hover:underline mt-1 block"
+                    >
+                      View Profile
+                    </Link>
                   </div>
                 </div>
 
